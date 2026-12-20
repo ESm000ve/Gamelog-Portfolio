@@ -253,3 +253,25 @@ test("an aborted migration retains the previous database version and its records
     await recovered.delete();
   }
 });
+
+test("an older Mac summary edit cannot discard a distinct recorded finish date from additive history", async () => {
+  await db.logs.put({
+    ...log,
+    finishedAt: "2024-04-01",
+    completionMilestones: [{ id: "windows-finish", date: "2024-01-01", outcome: "Completed" }],
+  });
+  const backup = json({
+    ...log,
+    finishedAt: "2025-01-01",
+    completionMilestones: [{ id: "second-finish", date: "2025-01-01", outcome: "Mastered" }],
+  });
+  await BackupRepo.importBackup(backup, "merge");
+  const saved = (await db.logs.get(1))!;
+  assert.deepEqual(
+    saved.completionMilestones?.map((item) => item.date),
+    ["2024-01-01", "2024-04-01", "2025-01-01"]
+  );
+  assert.equal(saved.completionMilestones?.[1].outcome, undefined);
+  await BackupRepo.importBackup(backup, "merge");
+  assert.equal((await db.logs.get(1))?.completionMilestones?.length, 3);
+});

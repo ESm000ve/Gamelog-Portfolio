@@ -45,7 +45,16 @@ export const equal = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 const union = <T>(a: T[], b: T[]) => [...new Set([...a, ...b])];
 const clock = new Set(["createdAt", "updatedAt", "addedAt"]);
 export function milestones(log: Log): NonNullable<Log["completionMilestones"]> {
-  if (log.completionMilestones !== undefined) return log.completionMilestones;
+  if (log.completionMilestones !== undefined) {
+    // Older macOS versions could edit the single finish date after importing
+    // Windows milestones. Preserve that recorded date rather than silently
+    // replacing it with the newest milestone. Its outcome is not inferred.
+    const existing = log.completionMilestones;
+    if (!log.finishedAt || existing.some((item) => item.date === log.finishedAt)) return existing;
+    let id = "legacy:" + log.finishedAt;
+    while (existing.some((item) => item.id === id)) id += ":summary";
+    return [...existing, { id, date: log.finishedAt }];
+  }
   const date = log.finishedAt;
   const outcome = log.completion;
   return date || outcome
@@ -60,7 +69,7 @@ export function milestones(log: Log): NonNullable<Log["completionMilestones"]> {
 }
 export function materializeHistory(log: Log): Log {
   const history = milestones(log);
-  return history.length && log.completionMilestones === undefined
+  return history.length && !equal(history, log.completionMilestones)
     ? { ...log, completionMilestones: history }
     : log;
 }

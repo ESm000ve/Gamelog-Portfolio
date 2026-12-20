@@ -264,6 +264,12 @@ try {
     ),
     false
   );
+  // Keep the toast queue clear for subsequent menu actions.
+  for (const name of ["Backup imported", "Backup saved"]) {
+    const toast = page.getByRole("listitem", { name, exact: true });
+    if (await toast.count())
+      await toast.getByRole("button", { name: "Dismiss notification" }).click();
+  }
   const clickMenu = (label: string) =>
     desktop!.evaluate(({ Menu, BrowserWindow }, label) => {
       const item = Menu.getApplicationMenu()
@@ -278,7 +284,32 @@ try {
       .locator(".feedback-toast")
       .getByText("Play timer started for Desktop Verification Game", { exact: true })
   ).toBeVisible();
+  const timerToast = page.getByRole("listitem", {
+    name: "Play timer started for Desktop Verification Game",
+    exact: true,
+  });
+  await timerToast.getByRole("button", { name: "Dismiss notification" }).click();
   await clickMenu("Stop Timer and Save Session");
+  // Verify committed session in the isolated renderer IndexedDB itself, not only a toast.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve, reject) => {
+            const request = indexedDB.open("gamelog");
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+              const database = request.result;
+              const tx = database.transaction("logs", "readonly");
+              const log = tx.objectStore("logs").get(901);
+              log.onsuccess = () => resolve(log.result?.playSessions?.length ?? 0);
+              log.onerror = () => reject(log.error);
+              tx.oncomplete = () => database.close();
+            };
+          })
+      )
+    )
+    .toBe(1);
   await expect(
     page.locator(".feedback-toast").getByText(/Saved .*Desktop Verification Game’s session history/)
   ).toBeVisible();

@@ -33,9 +33,11 @@ export function RecoverySettings() {
       await RecoveryRepo.restore(entry.id);
       setConfirm(null);
       setMessage(
-        entry.kind === "library"
-          ? "Library restored. Your newer library was kept as another recovery point."
-          : `${entry.label} restored.`
+        entry.kind === "library" && entry.applied
+          ? "Import changes reverted. Unrelated collection edits were kept."
+          : entry.kind === "library"
+            ? "Library restored. Your newer library was kept as another recovery point."
+            : `${entry.label} restored.`
       );
     } catch (error) {
       setError(operationError(error, "Could not restore this item. Please try again."));
@@ -140,8 +142,9 @@ export function RecoverySettings() {
           if (confirm) void restore(confirm);
         }}
       >
-        This replaces the active games, logs, lists, and tags with this recovery point. Your current
-        library will be kept as another recovery point.
+        {confirm?.kind === "library" && confirm.applied
+          ? "Undo only the changes made by this import. If an affected record has newer edits or dependencies, undo will stop without changing your library."
+          : "This replaces the active games, logs, lists, and tags with this older recovery point. Your current library will be kept as another recovery point."}
       </ConfirmDialog>
       <ConfirmDialog
         isOpen={Boolean(discard)}

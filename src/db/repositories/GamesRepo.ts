@@ -1,4 +1,5 @@
 import { LogsRepo, type LogUpdate } from "./LogsRepo";
+import { readLibrary } from "../backupStorage";
 import { captureLibrarySnapshot } from "../recoverySnapshot";
 import { db } from "../schema";
 import type { Game, Log, Status } from "../../types";
@@ -88,6 +89,9 @@ export const GamesRepo = {
           await db.logs.put(updatedLog);
         }
       }
+      const recovery = await db.removals.get(recoveryId);
+      if (recovery?.kind !== "library") throw new Error("Could not retain import recovery copy.");
+      await db.removals.put({ ...recovery, applied: await readLibrary() });
       return recoveryId;
     });
   },

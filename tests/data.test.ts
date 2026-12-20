@@ -75,7 +75,8 @@ test("full backups round-trip games, logs, tags and ranked lists without network
   assert.equal(parseBackup(backup).version, 2);
   await Promise.all(db.tables.map((table) => table.clear()));
   await BackupRepo.importBackup(backup);
-  assert.deepEqual(await db.games.get(42), game);
+  const { embedding: _derived, ...portableGame } = game;
+  assert.deepEqual(await db.games.get(42), portableGame);
   assert.equal((await db.logs.get(42))?.rating, 5);
   assert.equal((await db.tags.get("tag"))?.name, "Favorite");
   assert.deepEqual((await db.lists.get(listId))?.gameIds, [42]);

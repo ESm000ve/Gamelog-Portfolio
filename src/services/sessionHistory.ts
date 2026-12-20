@@ -15,7 +15,7 @@ export function validateSessions(sessions: PlaySession[], today = localDate()): 
     const minutes = session.durationMinutes;
     if (minutes !== undefined && (!Number.isFinite(minutes) || minutes < 0 || minutes > 1440))
       throw new Error(`Session ${index + 1}: minutes must be between 0 and 1440, or left blank.`);
-    return { date: session.date, ...(minutes !== undefined ? { durationMinutes: minutes } : {}) };
+    return { ...session };
   });
 }
 export async function saveSessionHistory(

@@ -71,13 +71,16 @@ export interface Log {
   finishedAt?: string;
   ownership?: Ownership[];
   notes?: string;
+  /** Review and independent milestones from the additive shared backup format. */
+  review?: string;
+  completionMilestones?: { id: string; date?: string; outcome?: Completion }[];
   /** Optional reviewed recap, separate from the original notes. */
   resumeRecap?: ResumeRecap;
   tagIds?: string[];
   /** 0 to 100 representing completion */
   completionPercentage?: number;
   /** History of play sessions for streak tracking */
-  playSessions?: { date: string; durationMinutes?: number }[];
+  playSessions?: { id?: string; date: string; durationMinutes?: number }[];
   createdAt: number;
   updatedAt: number;
 }

@@ -1,5 +1,6 @@
 import {
   app,
+  dialog,
   ipcMain,
   Notification,
   screen,
@@ -12,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { parseBackup } from "../src/services/backupFormat.ts";
 import { localDate } from "../src/utils/dates.ts";
 
 const profilePath = (name: string) => path.join(app.getPath("userData"), name);
@@ -66,29 +68,46 @@ export function registerDesktopFeatures(
   let writing: Promise<boolean> | undefined;
   handle("backup-write", (value) => {
     if (typeof value !== "string") throw new Error("Invalid backup.");
-    const data = JSON.parse(value);
-    if (
-      data.version !== 2 ||
-      !["games", "logs", "lists", "tags"].every((key) => Array.isArray(data[key]))
-    )
-      throw new Error("Invalid backup.");
+    const data = parseBackup(value);
+    if (data.version !== 2) throw new Error("A full v2 backup is required.");
     if (existsSync(backupPath())) return false;
-    if (!data.games.length && !data.logs.length && !data.lists.length && !data.tags.length)
+    if (!data.games.length && !data.logs.length && !data.lists.length && !data.tags?.length)
       return false;
     return (writing ??= (async () => {
       const destination = backupPath();
       const temporary = destination + "." + randomUUID() + ".tmp";
       await mkdir(backupDirectory(), { recursive: true, mode: 0o700 });
       try {
-        await writeFile(temporary, value, { flag: "wx", mode: 0o600 });
+        await writeFile(temporary, value, { flag: "wx", mode: 0o600, flush: true });
         await rename(temporary, destination);
       } finally {
-        await rm(temporary, { force: true });
+        await rm(temporary, { force: true }).catch(() => {});
       }
       return true;
     })().finally(() => {
       writing = undefined;
     }));
+  });
+  handle("backup-save", async (value, window) => {
+    if (typeof value !== "string" || parseBackup(value).version !== 2)
+      throw new Error("Invalid backup.");
+    const selection = await dialog.showSaveDialog(window, {
+      title: "Export Gamelog backup",
+      defaultPath: path.join(app.getPath("documents"), "gamelog-backup-" + localDate() + ".json"),
+      filters: [{ name: "Gamelog backup", extensions: ["json"] }],
+    });
+    if (selection.canceled || !selection.filePath) return false;
+    const destination = selection.filePath;
+    const temporary = destination + "." + randomUUID() + ".tmp";
+    try {
+      await writeFile(temporary, value, { flag: "wx", mode: 0o600, flush: true });
+      await rename(temporary, destination);
+    } catch {
+      throw new Error("Could not save the backup. Check available storage and folder permissions.");
+    } finally {
+      await rm(temporary, { force: true }).catch(() => {});
+    }
+    return true;
   });
   handle("backup-folder", async () => {
     await mkdir(backupDirectory(), { recursive: true, mode: 0o700 });

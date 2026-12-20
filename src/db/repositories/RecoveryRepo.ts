@@ -1,10 +1,12 @@
 import { captureLibrarySnapshot as captureLibrary } from "../recoverySnapshot";
+import { reverseBackup } from "../backupMerge";
+import { readLibrary, validateLibrary, writeLibrary } from "../backupStorage";
 import { db } from "../schema";
 import { GamesRepo } from "./GamesRepo";
 import { ListsRepo } from "./ListsRepo";
 import type { RecoveryEntry, ListMembership } from "../../types/recovery";
 import type { UserList, Tag } from "../../types";
-const tables = () => [db.games, db.logs, db.lists, db.tags, db.removals];
+const tables = () => [db.games, db.logs, db.lists, db.tags, db.removals, db.playTimer];
 const base = (label: string) => ({ id: crypto.randomUUID(), label, removedAt: Date.now() });
 function membership(list: UserList, gameId: number): ListMembership {
   const index = list.gameIds.indexOf(gameId);
@@ -162,7 +164,16 @@ export const RecoveryRepo = {
             "Session history has newer changes. Those changes were kept; this recovery copy remains available."
           );
         await db.logs.update(entry.gameId, { playSessions: entry.before, updatedAt: Date.now() });
+      } else if (entry.applied) {
+        if (await db.playTimer.get("active"))
+          throw new Error("Stop the active play timer before undoing a restore.");
+        const current = await readLibrary();
+        const reverted = reverseBackup(entry, entry.applied, current);
+        validateLibrary(reverted);
+        await writeLibrary(current, reverted);
       } else {
+        if (await db.playTimer.get("active"))
+          throw new Error("Stop the active play timer before restoring a library.");
         // The current library is retained as another recovery point, including any newer edits.
         await captureLibrary("Library before recovery");
         await Promise.all([db.games.clear(), db.logs.clear(), db.lists.clear(), db.tags.clear()]);

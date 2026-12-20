@@ -124,7 +124,7 @@ test("removing a list entry leaves the library intact and can be restored after 
   await RecoveryRepo.restore(id);
   assert.deepEqual((await db.lists.get("ranked"))?.gameIds, [1, 2, 3]);
 });
-test("backup import undo restores the old library and retains newer edits as another recovery point", async () => {
+test("backup import undo refuses newer edits and restores the original library once safe", async () => {
   const incoming = {
     version: 2,
     exported: new Date().toISOString(),
@@ -135,13 +135,14 @@ test("backup import undo restores the old library and retains newer edits as ano
   };
   const id = await BackupRepo.importBackup(JSON.stringify(incoming), "replace");
   await db.logs.update(10, { notes: "Edited after import" });
+  await assert.rejects(RecoveryRepo.restore(id), /newer changes/);
+  assert.equal((await db.logs.get(10))?.notes, "Edited after import");
+  assert.ok(await db.removals.get(id));
+  await db.logs.update(10, { notes: "Keep these notes" });
   await RecoveryRepo.restore(id);
   assert.equal((await db.logs.get(2))?.notes, "Keep these notes");
   assert.deepEqual((await db.lists.get("ranked"))?.gameIds, [1, 2, 3]);
   assert.equal(await db.games.get(10), undefined);
-  const retained = (await db.removals.toArray()).find((entry) => entry.kind === "library");
-  assert.ok(retained && retained.kind === "library");
-  assert.equal(retained.logs[0].notes, "Edited after import");
 });
 test("bulk-import undo recovers overwritten playtime without an external request", async () => {
   await db.logs.update(2, { timePlayed: 12 });
@@ -190,7 +191,9 @@ test("play timer saves a dated session once and leaves manually recorded hours i
   }
   await assert.rejects(() => stopPlayTimer(), /No play timer/);
   const saved = await db.logs.get(2);
-  assert.deepEqual(saved?.playSessions?.at(-1), {
+  assert.ok(saved?.playSessions?.at(-1)?.id);
+  const { id: _id, ...session } = saved!.playSessions!.at(-1)!;
+  assert.deepEqual(session, {
     date: localDate(new Date(start)),
     durationMinutes: 25,
   });

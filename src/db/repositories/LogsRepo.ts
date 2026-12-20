@@ -1,4 +1,5 @@
 import { localDate } from "../../utils/dates";
+import { milestones } from "../backupMerge";
 import { db } from "../schema";
 import type { Log, Status, Completion, Ownership } from "../../types";
 
@@ -15,26 +16,56 @@ export interface LogUpdate {
   notes?: string;
   tagIds?: string[];
   completionPercentage?: number;
-  playSessions?: { date: string; durationMinutes?: number }[];
+  playSessions?: Log["playSessions"];
 }
 
 export const LogsRepo = {
   /** Save (overwrite) all editable log fields for a game. */
   async save(igdbId: number, update: LogUpdate): Promise<void> {
-    await db.logs.update(igdbId, {
-      ...update,
-      // Clear completion if switching away from Played
-      completion: update.status === "Played" ? update.completion : undefined,
-      updatedAt: Date.now(),
+    await db.transaction("rw", db.logs, async () => {
+      const existing = await db.logs.get(igdbId);
+      if (!existing) throw new Error("This game is no longer in your library.");
+      const history = milestones(existing);
+      const completion =
+        update.status === "Played"
+          ? "completion" in update
+            ? update.completion
+            : existing.completion
+          : undefined;
+      const date = "finishedAt" in update ? update.finishedAt : existing.finishedAt;
+      if (
+        (date || completion) &&
+        ("finishedAt" in update || "completion" in update) &&
+        (date !== existing.finishedAt || completion !== existing.completion) &&
+        !history.some((item) => item.date === date && item.outcome === completion)
+      ) {
+        history.push({
+          id: crypto.randomUUID(),
+          ...(date ? { date } : {}),
+          ...(completion ? { outcome: completion } : {}),
+        });
+      }
+      await db.logs.update(igdbId, {
+        ...update,
+        completion,
+        ...(history.length ? { completionMilestones: history } : {}),
+        updatedAt: Date.now(),
+      });
     });
   },
 
   /** Update only the status field (quick action from UI). */
   async updateStatus(igdbId: number, status: Status): Promise<void> {
-    await db.logs.update(igdbId, {
-      status,
-      ...(status !== "Played" ? { completion: undefined } : {}),
-      updatedAt: Date.now(),
+    await db.transaction("rw", db.logs, async () => {
+      const existing = await db.logs.get(igdbId);
+      if (!existing) throw new Error("This game is no longer in your library.");
+      const history = milestones(existing);
+      await db.logs.update(igdbId, {
+        status,
+        ...(status !== "Played" ? { completion: undefined } : {}),
+        ...(history.length ? { completionMilestones: history } : {}),
+        updatedAt: Date.now(),
+      });
     });
   },
 
@@ -47,7 +78,7 @@ export const LogsRepo = {
       const sessions = log.playSessions ?? [];
       if (sessions.some((session) => session.date === today)) return false;
       await db.logs.update(igdbId, {
-        playSessions: [...sessions, { date: today }],
+        playSessions: [...sessions, { id: crypto.randomUUID(), date: today }],
         updatedAt: Date.now(),
       });
       return true;

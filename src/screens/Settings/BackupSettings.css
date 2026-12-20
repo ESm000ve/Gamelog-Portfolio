@@ -1,0 +1,74 @@
+.backup-actions,
+.backup-dialog-footer {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.backup-preview {
+  padding: var(--space-5);
+  display: grid;
+  gap: var(--space-3);
+  line-height: 1.5;
+}
+.backup-preview p {
+  margin: 0;
+}
+.backup-filename {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.backup-mode,
+.backup-conflict {
+  border: 1px solid var(--app-separator);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  min-width: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.backup-conflict {
+  margin-top: var(--space-3);
+}
+.backup-mode legend,
+.backup-conflict legend {
+  font-weight: 600;
+  padding: 0 var(--space-1);
+}
+.backup-mode label,
+.backup-conflict label {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.backup-conflict span {
+  white-space: pre-wrap;
+  color: var(--app-secondary-label);
+}
+.backup-dialog-footer {
+  justify-content: flex-end;
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--app-separator);
+}
+.backup-receipt {
+  margin-top: var(--space-4);
+  line-height: 1.5;
+}
+.backup-receipt p {
+  margin: var(--space-1) 0 0;
+}
+.backup-mode input,
+.backup-conflict input {
+  accent-color: var(--app-accent);
+}
+.backup-contents summary {
+  cursor: pointer;
+  color: var(--app-label);
+  font-weight: 600;
+}
+.backup-contents h3 {
+  margin-top: var(--space-3);
+}
+.backup-contents ul {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-5);
+}

@@ -8,7 +8,8 @@ import { TextInput } from "../ui/Controls";
 import { Button } from "../ui/Button";
 import "./LibraryAssistant.css";
 import "./CollectionTools.css";
-type Row = { id: string; date: string; minutes: string };
+type Session = NonNullable<Log["playSessions"]>[number];
+type Row = { id: string; date: string; minutes: string; original?: Session };
 export function SessionHistoryDialog({
   igdbId,
   title,
@@ -29,6 +30,7 @@ export function SessionHistoryDialog({
   const [rows, setRows] = useState<Row[]>(() =>
     (log.playSessions ?? []).map((s) => ({
       id: crypto.randomUUID(),
+      original: s,
       date: s.date,
       minutes: s.durationMinutes === undefined ? "" : String(s.durationMinutes),
     }))
@@ -41,24 +43,19 @@ export function SessionHistoryDialog({
     setRows((current) => current.map((r) => (r.id === id ? { ...r, ...update } : r)));
     setError("");
   };
-  const sessions = rows.map((r) => ({
-    date: r.date,
-    ...(r.minutes.trim() ? { durationMinutes: Number(r.minutes) } : {}),
-  }));
+  const sessions = rows.map((r) => {
+    const session: Session = { ...(r.original ?? { id: r.id }), date: r.date };
+    if (r.minutes.trim()) session.durationMinutes = Number(r.minutes);
+    else delete session.durationMinutes;
+    return session;
+  });
   const dirty = JSON.stringify(sessions) !== JSON.stringify(expected.current.sessions);
   async function save() {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const id = await saveSessionHistory(
-        igdbId,
-        rows.map((r) => ({
-          date: r.date,
-          ...(r.minutes.trim() ? { durationMinutes: Number(r.minutes) } : {}),
-        })),
-        expected.current
-      );
+      const id = await saveSessionHistory(igdbId, sessions, expected.current);
       notifyRemoval("Session history saved", id);
       onClose();
     } catch (error) {

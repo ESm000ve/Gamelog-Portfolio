@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("desktop", {
     return () => ipcRenderer.removeListener("gamelog:menu", listener);
   },
   backupDue: () => ipcRenderer.invoke("gamelog:backup-due"),
+  saveBackup: (data: string) => ipcRenderer.invoke("gamelog:backup-save", data),
   writeBackup: (data: string) => ipcRenderer.invoke("gamelog:backup-write", data),
   openBackupFolder: () => ipcRenderer.invoke("gamelog:backup-folder"),
   shareList: (text: string) => ipcRenderer.invoke("gamelog:share-list", text),

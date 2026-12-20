@@ -45,6 +45,7 @@ class HiddenWindow extends electron.BrowserWindow {
 globalThis.__externalLinks = [];
 globalThis.__nativeShares = [];
 globalThis.__priceAlerts = [];
+globalThis.__backupSavePath = null;
 class TestNotification extends require("node:events").EventEmitter {
   static isSupported() { return true; }
   constructor(options) { super(); this.options = options; }
@@ -54,6 +55,7 @@ const facade = {
   ...electron,
   BrowserWindow: HiddenWindow,
   Notification: TestNotification,
+  dialog: { ...electron.dialog, showSaveDialog: async () => globalThis.__backupSavePath ? { canceled: false, filePath: globalThis.__backupSavePath } : { canceled: true } },
   ShareMenu: class { constructor(items) { globalThis.__nativeShares.push(items.texts[0]); } popup() {} },
   shell: { openExternal: async (url) => { globalThis.__externalLinks.push(url); } },
 };
@@ -241,6 +243,19 @@ try {
   const [backupFile] = await readdir(backupDir);
   const backup = JSON.parse(await readFile(path.join(backupDir, backupFile), "utf8"));
   assert.equal(backup.games[0].igdbId, 901);
+  const destination = path.join(scratch, "portable.json");
+  // Simulate cancellation and a selected save path; the real IPC and atomic file write run.
+  await page.getByRole("button", { name: "Export backup", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Export backup", exact: true })).toBeEnabled();
+  await desktop.evaluate((_electron, path) => {
+    (globalThis as unknown as { __backupSavePath: string }).__backupSavePath = path;
+  }, destination);
+  await page.getByRole("button", { name: "Export backup", exact: true }).click();
+  await expect
+    .poll(async () => readFile(destination, "utf8").catch(() => ""))
+    .toContain("Isolated desktop test");
+  assert.equal(JSON.parse(await readFile(destination, "utf8")).version, 2);
+  await expect(page.getByText("Backup saved", { exact: true })).toBeVisible();
   assert.equal(
     await page.evaluate(() =>
       (window as Window & { desktop?: { backupDue(): Promise<boolean> } }).desktop?.backupDue()

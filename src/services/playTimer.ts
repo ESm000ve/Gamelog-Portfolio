@@ -41,6 +41,7 @@ export async function stopPlayTimer() {
       playSessions: [
         ...(log.playSessions ?? []),
         {
+          id: crypto.randomUUID(),
           date: localDate(new Date(timer.startedAt)),
           durationMinutes: minutes,
         },

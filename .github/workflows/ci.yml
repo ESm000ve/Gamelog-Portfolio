@@ -18,8 +18,17 @@ jobs:
       - run: npm run test:ui
         env:
           GAMELOG_TEST_PRODUCTION: "1"
+      - run: npm run test:desktop
+      - run: npm exec electron-builder -- --mac dir --arm64
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - uses: actions/upload-artifact@v4
         with:
           name: portfolio-screenshots
           path: test-results/portfolio-screenshots-*/0*.png
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-backup-review-screenshots
+          path: test-results/backup-integrity-*/backup-*.png
           if-no-files-found: error

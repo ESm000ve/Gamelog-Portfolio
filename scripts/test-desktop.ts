@@ -255,7 +255,9 @@ try {
     .poll(async () => readFile(destination, "utf8").catch(() => ""))
     .toContain("Isolated desktop test");
   assert.equal(JSON.parse(await readFile(destination, "utf8")).version, 2);
-  await expect(page.getByText("Backup saved", { exact: true })).toBeVisible();
+  await expect(
+    page.locator(".feedback-toast").getByText("Backup saved", { exact: true })
+  ).toBeVisible();
   assert.equal(
     await page.evaluate(() =>
       (window as Window & { desktop?: { backupDue(): Promise<boolean> } }).desktop?.backupDue()
@@ -272,10 +274,14 @@ try {
     }, label);
   await clickMenu("Start Play Timer");
   await expect(
-    page.getByText("Play timer started for Desktop Verification Game", { exact: true })
+    page
+      .locator(".feedback-toast")
+      .getByText("Play timer started for Desktop Verification Game", { exact: true })
   ).toBeVisible();
   await clickMenu("Stop Timer and Save Session");
-  await expect(page.getByText(/Saved .*Desktop Verification Game’s session history/)).toBeVisible();
+  await expect(
+    page.locator(".feedback-toast").getByText(/Saved .*Desktop Verification Game’s session history/)
+  ).toBeVisible();
   const expectedBounds = await desktop.evaluate(({ screen }) => {
     const window = (globalThis as unknown as { __gamelogNativeWindow: Electron.BrowserWindow })
       .__gamelogNativeWindow;
